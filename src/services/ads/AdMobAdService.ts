@@ -75,10 +75,14 @@ export class AdMobAdService implements AdService {
       try {
         if (await this.isAdsRemoved()) { this.lastStatus = 'Ads removed by purchase'; return false; }
         await this.platform.whenActive();
-        if (!(await this.consentAllowsAds())) { this.lastStatus = 'Waiting for ad consent'; return false; }
+        const consented = await this.consentAllowsAds();
+        // Apple requires the App Tracking Transparency prompt before any tracking data is
+        // collected, on every device, so ask it at launch whatever the consent step returned.
+        // iOS shows it only once; later calls just read the player's choice.
         if (this.platform.os === 'ios') {
           try { this.personalized = await this.platform.requestTracking(); } catch { this.personalized = false; }
         } else this.personalized = true;
+        if (!consented) { this.lastStatus = 'Waiting for ad consent'; return false; }
         await this.gma.default().initialize();
         this.started = true;
         this.lastStatus = 'Loading an ad';
