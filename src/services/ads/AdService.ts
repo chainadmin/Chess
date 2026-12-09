@@ -12,12 +12,19 @@ const entitlements = () => purchaseService.getEntitlements();
 function whenActive(): Promise<void> {
   const settle = () => new Promise<void>(resolve => setTimeout(resolve, 600));
   if (AppState.currentState === 'active') return settle();
+  // At launch iOS can report 'unknown' and never send a change event for a state it is
+  // already in, so check the current state regularly as well as listening for changes.
   return new Promise(resolve => {
-    const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active') return;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearInterval(poll);
       subscription.remove();
       void settle().then(resolve);
-    });
+    };
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') finish(); });
+    const poll = setInterval(() => { if (AppState.currentState === 'active') finish(); }, 250);
   });
 }
 

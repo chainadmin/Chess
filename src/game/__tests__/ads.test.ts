@@ -83,12 +83,21 @@ test('if the consent form errors, earlier consent still allows ads', async () =>
   assert.equal(await ads.maybeShowInterstitial('manual_test'), true);
 });
 
-test('no consent means no ad request at all', async () => {
+test('no consent means no ad request at all, but iOS still shows the tracking prompt at launch', async () => {
   const { gma, log } = fakeGma({ gather: async () => ({ canRequestAds: false }) });
-  const ads = new AdMobAdService(gma, memory(), async () => NONE, platform());
+  const p = platform();
+  const ads = new AdMobAdService(gma, memory(), async () => NONE, p);
   await ads.initAds();
+  assert.deepEqual(p.order, ['active', 'tracking']);
   assert.equal(await ads.maybeShowInterstitial('manual_test'), false);
   assert.equal(log.length, 0);
+});
+
+test('the tracking prompt still appears when the consent form fails on a fresh install', async () => {
+  const { gma } = fakeGma({ gather: async () => { throw new Error('no form'); }, info: async () => { throw new Error('no info'); } });
+  const p = platform();
+  await new AdMobAdService(gma, memory(), async () => NONE, p).initAds();
+  assert.deepEqual(p.order, ['active', 'tracking']);
 });
 
 test('an empty ad slot is refilled, so the next game end can show an ad', async () => {
